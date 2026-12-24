@@ -20,6 +20,13 @@
 | **GPU（核心需求）** | **Mali-G31 MP2 + Panfrost**：`CONFIG_SUN50I_H6_PRCM_PPU=y`、修复 7.4 PPU always-on 域 probe 失败、Mesa 用户态；验收要求 `renderD128` + `kmscube`/`glmark2-es2-drm` 渲染成功（详见 [GOAL.md](GOAL.md)） |
 | 不包含 | **Wi-Fi / 蓝牙**、Docker、桌面环境、厂商旧内核 |
 
+## 实际状态：LED 与启动时间
+
+- **正常运行**：红灯常亮（内核 DTB 的 `led-0` POWER 默认 `default-state = "on"`；绿灯为 STATUS，默认灭）。
+- **引导阶段（SPL / U-Boot）**：板载 LED 不亮。这是主线 U-Boot 未启用 LED 支持（`CONFIG_LED is not set`）
+  的正常现象，**不代表启动失败**；原厂 U-Boot 的行为是引导时红灯亮、进入系统后绿灯亮/红灯灭。
+- **开机到进入系统约 10 秒**（含 extlinux 5 秒自动引导窗口；串口/HDMI 画面在此时段内出现）。
+
 ## 目录结构
 
 ```text
@@ -84,7 +91,7 @@ bash scripts/05-verify-image.sh
 - [x] **HDMI 输出通过**（H616 HDMI 补丁集移植到 7.4）：`card1-HDMI-A-1 connected`、1920x1080、`fb0`；
   `kmscube -D /dev/dri/card1` 与 `glmark2-es2-drm --winsys-options drm-device=/dev/dri/card1`
   均以 Mali-G31 (Panfrost) 渲染（见 `reports/hdmi-test.txt`）
-  - 已知：peglgears 退出后有一次 panfrost teardown page fault（渲染期间正常）；HDMI 约启动 11s 后出画面。
+  - 已知：peglgears 退出后有一次 panfrost teardown page fault（渲染期间正常）；开机到进入系统约 10 秒（HDMI 画面随之出现）；引导阶段 LED 不亮、正常运行红灯常亮。
   - 修复 `sun50i-iommu` master 0 页错误刷屏：DTB 补丁 0007 移除 H616 video-codec 的 `iommus`，IOMMU 不启用（显示/视频引擎均物理 DMA）；重启后无页错误，kmscube 正常。
 
 v1 最终产物（`dist/`，对应 v1.1）：

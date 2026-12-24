@@ -50,7 +50,7 @@
   - 移植 H616/H618 主线 HDMI 补丁：display-engine / DE33 mixer / TCON TOP / TCON TV / HDMI TX / HDMI PHY
     设备树、Zero3 使能、TCON pad-select、H616 HDMI PHY
   - 禁用 H616 `video-codec` 的 IOMMU 消费者，避免 `sun50i-iommu` master 0 页错误刷屏
-  - `card1-HDMI-A-1` 1920x1080，`/dev/fb0`；启动约 11 秒后出画面
+  - `card1-HDMI-A-1` 1920x1080，`/dev/fb0`；约 10 秒（随系统启动）出画面
 - **系统**：Debian 13.8 server（`/etc/debian_version` = 13.8）
   - 串口 `ttyS0` 115200 控制台（`serial-getty@ttyS0`）
   - SSH（允许 root 登录）；有线网 `end0` 由 `systemd-networkd` DHCP 自动获取（`systemd-resolved` 解析）
@@ -81,7 +81,7 @@ sync
 ## 首次启动
 
 1. 插卡、接网线（DHCP）、上电（可选：接 USB-TTL 到板载 3-pin 调试串口，115200 8N1）。
-2. 约 15–20 秒进入 `orangepizero3 login:`。
+2. 约 10 秒进入 `orangepizero3 login:`。
 3. 登录：`orangepi / orangepi`（或 `root / orangepi`）。
 4. SSH：串口执行 `ip a` 查看 `end0` 地址，或从路由器找主机名 `orangepizero3`，然后
    `ssh orangepi@<IP>`。
@@ -126,11 +126,18 @@ glmark2-es2-drm --winsys-options drm-device=/dev/dri/card1
 
 ---
 
+## LED 指示与启动时间（当前实际状态）
+
+- **正常运行**：红灯常亮（内核 DTB 的 `led-0` POWER 默认点亮；绿灯为 STATUS，默认灭）。
+- **引导阶段（SPL/U-Boot）**：板载 LED 不亮。主线 U-Boot 未启用 LED 支持，**不代表启动失败**；
+  原厂 U-Boot 的行为是引导时红灯亮、进入系统后绿灯亮/红灯灭，属预期差异。
+- **开机到进入系统约 10 秒**（含 extlinux 5 秒自动引导）。
+
 ## 已知现象与限制
 
 - **不含 Wi‑Fi / 蓝牙**、Docker；如需请自行安装（板载 UWE5622 需额外驱动与固件）。
 - `peglgears` 退出后 panfrost 可能记录一条 teardown page fault（渲染过程中正常，不影响系统）。
-- HDMI 约在启动 11 秒后出画面（rootfs 挂载后加载 sun4i-drm 模块）。
+- HDMI 画面随系统启动约 10 秒出现（rootfs 挂载后加载 sun4i-drm 模块）。
 - Mainline Panfrost 不暴露 GPU busy%，可用 `devfreq` 频率（306–600MHz）与 `debugfs`
   （`/sys/kernel/debug/dri/1800000.gpu/clients`、`gems`）观察 GPU 负载/显存；`nvtop` 会提示
   `Profiling state not available in Panfrost`。
