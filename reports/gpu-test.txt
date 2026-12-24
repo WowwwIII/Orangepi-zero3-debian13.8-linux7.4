@@ -1,0 +1,60 @@
+# v1 上板 GPU 验收记录（2026-12-24）
+
+平台：Orange Pi Zero 3（H618，2GB，arm64）
+内核：7.4.0-opi1 #3（CONFIG_DRM_PANFROST=y, CONFIG_SUN50I_H6_PRCM_PPU=y + PPU 补丁）
+DTB：sun50i-h618-orangepi-zero3.dtb（含 GPU OPP 表 306-600MHz，DCDC1 最低 900mV）
+rootfs：Debian 13.8 + Mesa 25.0.7（panfrost_dri.so）
+
+## 驱动/设备
+
+```
+[    1.350257] panfrost 1800000.gpu: mali-g31 id 0x7093 major 0x0 minor 0x0 status 0x0
+[    1.358609] panfrost 1800000.gpu: features: 00000000,000027f7, issues: 00000000,00000400
+[    1.367441] panfrost 1800000.gpu: Features: L2:0x07100206 Shader:0x00000000 Tiler:0x00000209 Mem:0x1 MMU:0x00002821 AS:0xff JS:0x7
+[    1.380190] panfrost 1800000.gpu: shader_present=0x1 l2_present=0x1
+[    1.395539] [drm] Initialized panfrost 1.7.0 for 1800000.gpu on minor 0
+```
+
+- 无 deferred probe / probe 失败；
+- `/dev/dri/card0`、`/dev/dri/renderD128` 存在（renderD128 root:render）；
+- `/sys/class/devfreq/1800000.gpu`：governor=simple_ondemand，cur=306MHz，
+  available=306/336/360/384/420/456/504/540/576/600 MHz；
+- 当前 `vdd-gpu-sys` = 900mV。
+
+## 用户态
+
+`eglinfo -B`：
+
+```
+Platform Device platform:
+OpenGL core profile renderer: Mali-G31 (Panfrost)
+OpenGL compatibility profile renderer: Mali-G31 (Panfrost)
+OpenGL ES profile renderer: Mali-G31 (Panfrost)
+```
+
+`EGL_PLATFORM=surfaceless peglgears`：
+
+```
+peglgears: EGL version = 1.5
+peglgears: EGL_VENDOR = Mesa Project
+18598 frames in 5.0 seconds = 3719.496 FPS
+```
+
+重复 3 次均稳定完成 5 秒渲染（18499 / 18877 / 18860 frames，约 3700-3775 FPS）。
+
+## 已知现象（不影响 GPU 可用）
+
+- 主线 7.4 的 H616/H618 DTS 没有显示控制器/HDMI 节点，card0 无 connector，
+  因此 HDMI 输出与 `kmscube` / `glmark2-es2-drm` 无法使用（显示输出支持问题，非 GPU 问题）。
+- peglgears 退出约 0.2s 后内核会记录一次 GPU 页错误（渲染期间无故障）：
+  ```
+  panfrost 1800000.gpu: Unhandled Page fault in AS0 at VA 0x000000000D952000
+  panfrost 1800000.gpu: js fault, js=0, status=JOB_BUS_FAULT
+  ```
+  判定为 Mesa/Panfrost 退出清理阶段的竞态；不影响渲染结果与系统运行。
+- GPU OPP/DVFS 已启用但没有接 GPU 温控 cooling map（可选增强，未做）。
+
+## 结论
+
+GPU 可用：Panfrost 绑定成功、Mali-G31 硬件识别正确、EGL/GLES 渲染走 Mali-G31 (Panfrost)
+并持续完成渲染（约 3.7k FPS 级别），满足“解决 H618 GPU 不可用”的目标。

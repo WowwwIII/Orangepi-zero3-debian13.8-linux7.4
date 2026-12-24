@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Orange Pi Zero 3 Debian 13.8 + Linux 7.4 project
+Subject: [PATCH] pmdomain: sunxi: sun50i-h6-prcm-ppu: handle gated always-on domains
+
+On H616/H618, the always-on PLL and ANA power domains can read back as
+gated at boot. pm_genpd_init() then rejects them with -EINVAL because
+GENPD_FLAG_ALWAYS_ON is set while is_off is true, which makes the whole
+PPU probe fail and unregister all domains (including the GPU one).
+Without a provider for prcm_ppu, the panfrost GPU driver stays in
+deferred probe forever and no /dev/dri/renderD128 appears.
+
+Try to power on always-on domains before registering them; if the
+status bit still reports gated, trust the descriptor and register the
+domain as powered instead of aborting the probe.
+---
+ drivers/pmdomain/sunxi/sun50i-h6-prcm-ppu.c | 21 +++++++++++++++++++--
+ 1 file changed, 19 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/pmdomain/sunxi/sun50i-h6-prcm-ppu.c b/drivers/pmdomain/sunxi/sun50i-h6-prcm-ppu.c
+--- a/drivers/pmdomain/sunxi/sun50i-h6-prcm-ppu.c
++++ b/drivers/pmdomain/sunxi/sun50i-h6-prcm-ppu.c
+@@ -157,8 +157,25 @@ static int sun50i_h6_ppu_probe(struct platform_device *pdev)
+ 		pd->reg			= base + desc->offset - PD_H6_PPU_OFFSET;
+ 		pd->gate_mask		= desc->mask;
+
+-		ret = pm_genpd_init(&pd->genpd, NULL,
+-				    !sun50i_h6_ppu_power_status(pd));
++		/*
++		 * Always-on domains (PLL, ANA) may read back as gated at boot.
++		 * pm_genpd_init() rejects them with -EINVAL when is_off is
++		 * true, which would abort the whole probe and leave the GPU
++		 * power domain without a provider. Try to power them on first,
++		 * and if the status bit still reports gated, trust the
++		 * descriptor and register the domain as powered.
++		 */
++		if (desc->flags & FLAG_PPU_ALWAYS_ON) {
++			sun50i_h6_ppu_pd_power_on(&pd->genpd);
++			if (!sun50i_h6_ppu_power_status(pd))
++				dev_warn_once(dev,
++					      "%s power domain reads as gated, registering as always-on\n",
++					      desc->name);
++		}
++
++		ret = pm_genpd_init(&pd->genpd, NULL,
++				    !(desc->flags & FLAG_PPU_ALWAYS_ON) &&
++				    !sun50i_h6_ppu_power_status(pd));
+ 		if (ret) {
+ 			dev_warn(dev, "Failed to add %s power domain: %d\n",
+ 				 desc->name, ret);
+--
+2.47.0

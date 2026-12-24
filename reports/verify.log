@@ -1,0 +1,94 @@
+[17:35:22] 静态验收 start: /home/mechrevo/文档/Orangepi zero3/debian13.8 + linux7.4/dist/Orangepizero3_debian_trixie_13.8_server_linux7.4.img (v1)
+PASS  镜像大小 = 4294967296
+PASS  MBR 签名 0x55AA
+PASS  SPL eGON.BT0 @ 8196
+PASS  U-Boot 横幅 @ 前 2MiB
+PASS  仅 1 个 MBR 分区
+PASS  分区起点扇区 = 8192
+PASS  ext4 UUID = 3f0e5d5a-6a4b-4c1e-8f2a-7d2b9c1e4a60
+PASS  vmlinuz-7.4.0-opi1 存在
+PASS  /boot/Image -> vmlinuz-7.4.0-opi1
+PASS  内核 Image 含版本 7.4.0-opi1
+PASS  DTB 存在
+PASS  DTB stdout-path = serial0
+PASS  DTB uart0 status okay
+PASS  DTB mmc0 status okay
+PASS  DTB AXP313 PMIC 节点存在
+PASS  initrd.img-7.4.0-opi1 存在
+PASS  /boot/uInitrd -> uInitrd-7.4.0-opi1
+PASS  uInitrd 为 gzip legacy ramdisk
+PASS  extlinux.conf 存在
+PASS  extlinux.conf: kernel /boot/Image
+PASS  extlinux.conf: initrd /boot/uInitrd
+PASS  extlinux.conf: fdt /boot/dtb/allwinner/sun50i-h618-orangepi-zero3.dtb
+PASS  extlinux.conf: root=UUID=3f0e5d5a-6a4b-4c1e-8f2a-7d2b9c1e4a60
+PASS  extlinux.conf: console=ttyS0,115200
+PASS  extlinux.conf: rootfstype=ext4
+PASS  extlinux.conf: clk_ignore_unused
+PASS  extlinux.conf: fw_devlink=off
+PASS  内核模块目录存在
+PASS  内核配置 I2C_MV64XXX=y
+PASS  内核配置 MFD_AXP20X=y
+PASS  内核配置 MFD_AXP20X_I2C=y
+PASS  内核配置 REGULATOR_AXP20X=y
+PASS  内核配置 REGULATOR_FIXED_VOLTAGE=y
+PASS  内核配置 MMC_SUNXI=y
+PASS  内核配置 MMC_BLOCK=y
+PASS  内核配置 DMA_SUN6I=y
+PASS  内核配置 DEVTMPFS_MOUNT=y
+PASS  内核配置 SERIAL_8250=y
+PASS  内核配置 SERIAL_8250_DW=y
+PASS  内核配置 SERIAL_8250_CONSOLE=y
+PASS  内核配置 EXT4_FS=y
+PASS  内核配置 JBD2=y
+PASS  debian_version = 13.8
+PASS  os-release: ID=debian
+PASS  os-release: VERSION_CODENAME=trixie
+PASS  os-release: VERSION_ID="13"
+PASS  hostname = orangepizero3
+PASS  fstab 含根分区 UUID
+PASS  initramfs COMPRESS=gzip
+PASS  initramfs MODULES=list
+PASS  root 用户存在
+PASS  orangepi 用户存在
+PASS  root 有密码哈希
+PASS  orangepi 有密码哈希
+PASS  orangepi 在 sudo/video/render 组
+PASS  ssh PermitRootLogin yes
+PASS  ssh.service 已启用
+PASS  networkd 已启用
+PASS  resolved 已启用
+PASS  wired.network 存在
+PASS  serial-getty@ttyS0 已启用
+PASS  已安装包 systemd-timesyncd
+PASS  已安装包 fake-hwclock
+PASS  timesyncd 使用国内 NTP
+PASS  fake-hwclock 初始时间已写入
+PASS  fake-hwclock-load 已启用
+PASS  fake-hwclock-save.timer 已启用
+PASS  timesyncd 已启用
+PASS  rootfs 无残留 qemu-aarch64-static
+PASS  内核配置 DRM_PANFROST=y
+PASS  内核配置 SUN50I_H6_PRCM_PPU=y
+PASS  DTB GPU status okay
+PASS  DTB GPU mali-supply
+PASS  DTB GPU power-domains
+PASS  DTB GPU OPP table
+PASS  DTB DCDC1 最低电压 900mV
+PASS  已安装包 libgl1-mesa-dri
+PASS  已安装包 libegl-mesa0
+PASS  已安装包 libgles2
+PASS  已安装包 libgbm1
+PASS  已安装包 kmscube
+PASS  已安装包 glmark2-es2-drm
+PASS  panfrost_dri.so 存在
+PASS  DTB display-engine 存在
+PASS  DTB hdmi@6000000 存在
+PASS  DTB hdmi-phy@6010000 存在
+PASS  DTB tcon-top 存在
+PASS  模块 sun4i-tcon.ko.xz 存在
+PASS  模块 sun8i-drm-hdmi.ko.xz 存在
+PASS  modules.dep 含 sun8i-drm-hdmi
+PASS  DTB 禁用 IOMMU 消费者（无 iommus 引用）
+[17:35:23] 静态验收结果: PASS=91 FAIL=0
+[17:35:25] P5 完成（v1）

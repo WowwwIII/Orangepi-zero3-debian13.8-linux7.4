@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Orange Pi Zero 3 Debian 13.8 + Linux 7.4 project
+Subject: [PATCH] arm64: dts: allwinner: h616: do not attach devices to the IOMMU
+
+On H616/H618 the sun50i IOMMU is shared by the display engine (master 0)
+and the video engine (masters 2/3). Once the video engine attaches, the
+driver clears the bypass register for all masters, but the display
+engine's DRM device keeps using physical (CMA) framebuffer addresses,
+so every display scanout faults:
+
+  sun50i-iommu 30f0000.iommu: Page fault for 0x00000000bbb00000 (master 0, dir rd)
+
+The vendor DTS does not describe the IOMMU at all and both engines use
+physical DMA. Drop the video-engine iommus property on H616 so the
+IOMMU is never enabled and display output works; the display engine
+likewise has no iommus property.
+---
+ arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi b/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
+@@ -192,7 +192,6 @@
+ 			clock-names = "ahb", "mod", "ram";
+ 			resets = <&ccu RST_BUS_VE>;
+ 			interrupts = <GIC_SPI 93 IRQ_TYPE_LEVEL_HIGH>;
+-			iommus = <&iommu 3>, <&iommu 2>;
+ 			allwinner,sram = <&ve_sram 1>, <&sram_c 1>;
+ 		};
+
+--
+2.47.0

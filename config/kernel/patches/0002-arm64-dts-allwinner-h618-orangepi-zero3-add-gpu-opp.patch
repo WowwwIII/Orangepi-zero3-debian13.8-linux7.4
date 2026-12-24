@@ -1,0 +1,107 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Orange Pi Zero 3 Debian 13.8 + Linux 7.4 project
+Subject: [PATCH] arm64: dts: allwinner: h618: orangepi-zero3: add GPU OPP table
+
+Add the H616/H618 Mali-G31 operating points (306-600 MHz) so panfrost
+devfreq can scale the GPU and set the supply voltage according to the
+operating point.
+
+The GPU rail (AXP313 DCDC1, "vdd-gpu-sys") is shared with VDD-SYS on
+these boards; raise its minimum voltage from 810 mV to 900 mV to avoid
+GPU faults at the lowest voltage.
+
+Based on the upstream H616 GPU OPP series by Arun Iyengar.
+---
+ arch/arm64/boot/dts/allwinner/sun50i-h616-gpu-opp.dtsi     | 62 ++++++++++++++++++++
+ arch/arm64/boot/dts/allwinner/sun50i-h618-orangepi-zero3.dts |  3 ++
+ 2 files changed, 64 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h616-gpu-opp.dtsi b/arch/arm64/boot/dts/allwinner/sun50i-h616-gpu-opp.dtsi
+new file mode 100644
+--- /dev/null
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h616-gpu-opp.dtsi
+@@ -0,0 +1,62 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++// Copyright (C) 2026 Arun Iyengar <aiyengar1990@gmail.com>
++
++/ {
++	gpu_opp_table: opp-table-gpu {
++		compatible = "operating-points-v2";
++
++		opp-306000000 {
++			opp-hz = /bits/ 64 <306000000>;
++			opp-microvolt = <810000 810000 990000>;
++		};
++
++		opp-336000000 {
++			opp-hz = /bits/ 64 <336000000>;
++			opp-microvolt = <810000 810000 990000>;
++		};
++
++		opp-360000000 {
++			opp-hz = /bits/ 64 <360000000>;
++			opp-microvolt = <820000 810000 990000>;
++		};
++
++		opp-384000000 {
++			opp-hz = /bits/ 64 <384000000>;
++			opp-microvolt = <830000 810000 990000>;
++		};
++
++		opp-420000000 {
++			opp-hz = /bits/ 64 <420000000>;
++			opp-microvolt = <850000 810000 990000>;
++		};
++
++		opp-456000000 {
++			opp-hz = /bits/ 64 <456000000>;
++			opp-microvolt = <870000 810000 990000>;
++		};
++
++		opp-504000000 {
++			opp-hz = /bits/ 64 <504000000>;
++			opp-microvolt = <890000 810000 990000>;
++		};
++
++		opp-540000000 {
++			opp-hz = /bits/ 64 <540000000>;
++			opp-microvolt = <910000 810000 990000>;
++		};
++
++		opp-576000000 {
++			opp-hz = /bits/ 64 <576000000>;
++			opp-microvolt = <930000 810000 990000>;
++		};
++
++		opp-600000000 {
++			opp-hz = /bits/ 64 <600000000>;
++			opp-microvolt = <950000 810000 990000>;
++		};
++	};
++};
++
++&gpu {
++	operating-points-v2 = <&gpu_opp_table>;
++};
+diff --git a/arch/arm64/boot/dts/allwinner/sun50i-h618-orangepi-zero3.dts b/arch/arm64/boot/dts/allwinner/sun50i-h618-orangepi-zero3.dts
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h618-orangepi-zero3.dts
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h618-orangepi-zero3.dts
+@@ -7,6 +7,7 @@
+
+ #include "sun50i-h616-orangepi-zero.dtsi"
+ #include "sun50i-h616-cpu-opp.dtsi"
++#include "sun50i-h616-gpu-opp.dtsi"
+
+ / {
+ 	model = "OrangePi Zero3";
+@@ -74,7 +75,7 @@
+
+ 			reg_dcdc1: dcdc1 {
+ 				regulator-always-on;
+-				regulator-min-microvolt = <810000>;
++				regulator-min-microvolt = <900000>;
+ 				regulator-max-microvolt = <990000>;
+ 				regulator-name = "vdd-gpu-sys";
+ 			};
+--
+2.47.0

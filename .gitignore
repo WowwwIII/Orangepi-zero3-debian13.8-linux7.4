@@ -1,0 +1,13 @@
+# 大体积构建产物（镜像通过 GitHub Releases 发布，不进 git）
+dist/
+releases/
+*.img
+*.img.xz
+*.xz
+*.deb
+
+# 编辑器/临时文件
+.idea/
+*.bak
+*.orig
+*~

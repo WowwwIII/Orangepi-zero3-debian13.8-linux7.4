@@ -1,0 +1,65 @@
+[16:01:58] 静态验收 start: /home/mechrevo/文档/Orangepi zero3/debian13.8 + linux7.4/dist/Orangepizero3_debian_trixie_13.8_server_linux7.4-v0.img (v0)
+PASS  镜像大小 = 4294967296
+PASS  MBR 签名 0x55AA
+PASS  SPL eGON.BT0 @ 8196
+PASS  U-Boot 横幅 @ 前 2MiB
+PASS  仅 1 个 MBR 分区
+PASS  分区起点扇区 = 8192
+PASS  ext4 UUID = 3f0e5d5a-6a4b-4c1e-8f2a-7d2b9c1e4a60
+PASS  vmlinuz-7.4.0-opi1 存在
+PASS  /boot/Image -> vmlinuz-7.4.0-opi1
+PASS  内核 Image 含版本 7.4.0-opi1
+PASS  DTB 存在
+PASS  DTB stdout-path = serial0
+PASS  DTB uart0 status okay
+PASS  DTB mmc0 status okay
+PASS  DTB AXP313 PMIC 节点存在
+PASS  initrd.img-7.4.0-opi1 存在
+PASS  /boot/uInitrd -> uInitrd-7.4.0-opi1
+PASS  uInitrd 为 gzip legacy ramdisk
+PASS  extlinux.conf 存在
+PASS  extlinux.conf: kernel /boot/Image
+PASS  extlinux.conf: initrd /boot/uInitrd
+PASS  extlinux.conf: fdt /boot/dtb/allwinner/sun50i-h618-orangepi-zero3.dtb
+PASS  extlinux.conf: root=UUID=3f0e5d5a-6a4b-4c1e-8f2a-7d2b9c1e4a60
+PASS  extlinux.conf: console=ttyS0,115200
+PASS  extlinux.conf: rootfstype=ext4
+PASS  extlinux.conf: clk_ignore_unused
+PASS  extlinux.conf: fw_devlink=off
+PASS  内核模块目录存在
+PASS  内核配置 I2C_MV64XXX=y
+PASS  内核配置 MFD_AXP20X=y
+PASS  内核配置 MFD_AXP20X_I2C=y
+PASS  内核配置 REGULATOR_AXP20X=y
+PASS  内核配置 REGULATOR_FIXED_VOLTAGE=y
+PASS  内核配置 MMC_SUNXI=y
+PASS  内核配置 MMC_BLOCK=y
+PASS  内核配置 DMA_SUN6I=y
+PASS  内核配置 DEVTMPFS_MOUNT=y
+PASS  内核配置 SERIAL_8250=y
+PASS  内核配置 SERIAL_8250_DW=y
+PASS  内核配置 SERIAL_8250_CONSOLE=y
+PASS  内核配置 EXT4_FS=y
+PASS  内核配置 JBD2=y
+PASS  debian_version = 13.8
+PASS  os-release: ID=debian
+PASS  os-release: VERSION_CODENAME=trixie
+PASS  os-release: VERSION_ID="13"
+PASS  hostname = orangepizero3
+PASS  fstab 含根分区 UUID
+PASS  initramfs COMPRESS=gzip
+PASS  initramfs MODULES=list
+PASS  root 用户存在
+PASS  orangepi 用户存在
+PASS  root 有密码哈希
+PASS  orangepi 有密码哈希
+PASS  orangepi 在 sudo/video/render 组
+PASS  ssh PermitRootLogin yes
+PASS  ssh.service 已启用
+PASS  networkd 已启用
+PASS  resolved 已启用
+PASS  wired.network 存在
+PASS  serial-getty@ttyS0 已启用
+PASS  rootfs 无残留 qemu-aarch64-static
+[16:01:58] 静态验收结果: PASS=62 FAIL=0
+[16:02:00] P5 完成（v0）

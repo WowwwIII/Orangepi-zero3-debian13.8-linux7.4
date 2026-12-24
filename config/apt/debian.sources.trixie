@@ -1,0 +1,11 @@
+Types: deb
+URIs: @DEBIAN_MIRROR@
+Suites: trixie trixie-updates
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: @DEBIAN_SECURITY_MIRROR@
+Suites: trixie-security
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg

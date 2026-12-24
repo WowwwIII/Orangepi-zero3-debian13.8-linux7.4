@@ -1,0 +1,72 @@
+# HDMI 输出验收记录（2026-12-24）
+
+平台：Orange Pi Zero 3（H618，2GB，arm64），Debian 13.8，内核 7.4.0-opi1
+补丁：H616/H618 HDMI 补丁集（4 个）：
+- 0003-arm64-dts-h616-display-engine-and-hdmi.patch
+- 0004-arm64-dts-orangepi-zero3-enable-hdmi.patch
+- 0005-drm-sun4i-tcon-pad-select.patch
+- 0006-drm-sun4i-h616-hdmi-phy.patch
+来源：BarzinL/h616-hdmi-mainline（主线 7.3 验证的补丁集），适配到 7.4 后四个补丁均干净应用。
+
+## 驱动绑定（dmesg）
+
+```
+[   11.741973] sun8i-dw-hdmi 6000000.hdmi: supply hvcc not found, using dummy regulator
+[   11.742335] sun8i-dw-hdmi 6000000.hdmi: Detected HDMI TX controller v2.12a with HDCP (DWC HDMI 2.0 TX PHY)
+[   11.747357] sun8i-dw-hdmi 6000000.hdmi: registered DesignWare HDMI I2C bus driver
+[   11.748702] sun4i-drm display-engine: bound 6000000.hdmi (ops sun8i_dw_hdmi_ops [sun8i_drm_hdmi])
+[   11.756899] [drm] Initialized sun4i-drm 1.0.0 for display-engine on minor 1
+[   12.102031] sun4i-drm display-engine: [drm] fb0: sun4i-drmdrmfb frame buffer device
+```
+
+## 显示状态
+
+- `/sys/class/drm/card1-HDMI-A-1/status` = `connected`
+- `/sys/class/drm/card1-HDMI-A-1/enabled` = `enabled`
+- 可用模式：`1920x1080` 等
+- `/dev/fb0`：1920x1080（宿主 console 经 DRM fbdev 输出到 HDMI）
+- `card0`/`renderD128` = panfrost（GPU），`card1`/`card1-HDMI-A-1` = sun4i-drm（显示）
+
+## GPU 渲染到 HDMI 显示
+
+`kmscube -D /dev/dri/card1`：
+
+```
+OpenGL ES 2.x information:
+  version: "OpenGL ES 3.1 Mesa 25.0.7-2+deb13u1"
+  renderer: "Mali-G31 (Panfrost)"
+```
+
+`glmark2-es2-drm --off-screen --winsys-options drm-device=/dev/dri/card1`：
+
+```
+GL_RENDERER:    Mali-G31 (Panfrost)
+GL_VERSION:     OpenGL ES 3.1 Mesa 25.0.7-2+deb13u1
+Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+Surface Size:   4096x2160 fullscreen
+```
+
+注意：`glmark2-es2-drm` 不带 `drm-device` 时会自动选错 DRM 节点（card0 为纯 GPU），
+需要显式指定 `--winsys-options drm-device=/dev/dri/card1`。
+
+## IOMMU 页错误修复（2026-12-24 补丁）
+
+现象：`sun50i-iommu 30f0000.iommu: Page fault for 0x00000000bbb00000 (master 0, dir rd)`
+以约 60 次/秒持续刷屏，HDMI 黑屏，系统仅 SSH 可交互。
+
+原因：H616/H618 的 sun50i IOMMU 被 `video-codec`（cedrus，master 2/3）attach 后会执行
+`IOMMU_BYPASS_REG = 0`，对所有 master 启用地址翻译；而显示引擎（master 0）的 DRM 设备
+仍使用物理地址（CMA 的 framebuffer `0xbbb00000`），于是每次扫描输出都被 IOMMU 拒绝。
+给 display-engine 加 `iommus = <&iommu 0>` 后仍报同样物理地址页错误。厂商 DTS 完全不描述
+IOMMU，两个引擎都用物理 DMA。
+
+修复：`0007-arm64-dts-h616-disable-iommu-consumers.patch` 移除 H616 `video-codec` 节点的
+`iommus` 属性（display-engine 也不加），IOMMU 不再被启用，全部使用物理 DMA。
+验证：重启后 20 秒内 IOMMU 页错误数 = 0；`kmscube -D /dev/dri/card1` 正常运行，
+内核日志无任何 page fault / iommu 错误；`/dev/video0`（cedrus）仍正常注册。
+
+## 结论
+
+HDMI 显示输出可用（1920x1080 connected），且 kmscube/glmark2 可通过 Mali-G31 (Panfrost)
+渲染到 HDMI 显示器。HDMI 模块在 rootfs 挂载后由 udev 加载，约启动后 11-12 秒出画面。
+IOMMU 页错误刷屏问题已通过 DTB 补丁 0007 解决。
