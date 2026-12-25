@@ -1,9 +1,9 @@
-# Orange Pi Zero 3 · Debian 13.8 Server · Linux 7.4 (v1.2)
+# Orange Pi Zero 3 · Debian 13.8 Server · Linux 7.4 (v1.3)
 
 在 **Orange Pi Zero 3（Allwinner H618，arm64）** 上全新打造的 Debian 13.8 (Trixie) server 系统镜像，
 搭配自主编译的 **主线 Linux 7.4.0** 内核、主线 TF-A/U-Boot 引导链，并解决了 H618 GPU 与 HDMI 输出问题。
 
-- 发布版本：**v1.2**（2026-12-25）
+- 发布版本：**v1.3**（2026-12-25）
 - 适用硬件：Orange Pi Zero 3（H618，2GB / 4GB 均可，SD 卡 ≥ 8GB）
 - 镜像格式：4 GiB raw `.img.xz`（写入 SD 卡后首启自动扩展到整卡）
 - 默认账号：`orangepi` / `orangepi`（`root` / `orangepi`）
@@ -14,18 +14,18 @@
 
 | 文件 | 说明 |
 |---|---|
-| `Orangepizero3_debian_trixie_13.8_server_linux7.4-v1.2.img.xz` | 系统镜像（221,837,316 字节） |
+| `Orangepizero3_debian_trixie_13.8_server_linux7.4-v1.3.img.xz` | 系统镜像（220,899,968 字节） |
 | `RELEASE_NOTES.md` | 发布说明（含镜像 SHA-256） |
 
 镜像 SHA-256：
 
 ```
-1a570844f214973036f82fd469bcd51842dc81a82568569b073599476b27967e  Orangepizero3_debian_trixie_13.8_server_linux7.4-v1.2.img.xz
+981538ccd4241f67a038a85b7010a440977f90abc5608fb356328ce7f99a3441  Orangepizero3_debian_trixie_13.8_server_linux7.4-v1.3.img.xz
 ```
 
 > GitHub Release 单文件上限 2 GiB，因此只提供 `.img.xz`，不提供 4 GiB 原始 `.img`。
 > 解压后 SHA-256（供参考）：
-> `98b36c1aebdcbf4cdb60bad458524d4eb22d4444a549e4f41db897bf6faed4bd`
+> `a0c7cf79336574bda929c5cabb918f9fae87919623b07447160195641e215ce6`
 
 ---
 
@@ -40,6 +40,11 @@
     `SERIAL_8250*`、`EXT4_FS` 等
   - 内核参数：`clk_ignore_unused fw_devlink=off cma=256M`
   - 模块去除调试信息安装（`INSTALL_MOD_STRIP=1`），镜像体积明显缩小
+- **CPU 调频（DVFS）**
+  - `CONFIG_ARM_ALLWINNER_SUN50I_CPUFREQ_NVMEM=y`、`CONFIG_CPUFREQ_DT=y`、`CONFIG_NVMEM_SUNXI_SID=y`
+    已内置，启动即出现 `cpufreq/policy0`（修复 v1.2 及之前 CPU 固定在约 1008 MHz 的问题）
+  - 可选频率 480 / 720 / 936 / 1008 / 1104 / 1200 / 1320 / 1416 MHz（H618 efuse speed0 的主线 OPP 上限 1416 MHz）
+  - 实测（旧镜像手动加载模块、1416 MHz）：sysbench 单核 285.92、四核 1144.62 events/s，较 1008 MHz 提升约 40%
 - **GPU（Mali-G31 MP2 / Panfrost）可用**
   - `CONFIG_DRM_PANFROST=y`、`CONFIG_SUN50I_H6_PRCM_PPU=y`
   - 修复 7.4 `sun50i-h6-prcm-ppu` always-on 电源域 probe 失败导致 GPU 永久 deferred probe 的问题
@@ -67,14 +72,14 @@
 ## 烧录
 
 ### 方法 A：Etcher（推荐）
-1. 下载 `Orangepizero3_debian_trixie_13.8_server_linux7.4-v1.2.img.xz`
+1. 下载 `Orangepizero3_debian_trixie_13.8_server_linux7.4-v1.3.img.xz`
 2. 用 [balenaEtcher](https://etcher.balena.io/) 选择该 `.img.xz` 写入 SD 卡（Etcher 会自动解压并校验）
 
 ### 方法 B：命令行（Linux）
 ```bash
-sha256sum Orangepizero3_debian_trixie_13.8_server_linux7.4-v1.2.img.xz
-# 应输出 1a570844f214973036f82fd469bcd51842dc81a82568569b073599476b27967e
-xzcat Orangepizero3_debian_trixie_13.8_server_linux7.4-v1.2.img.xz \
+sha256sum Orangepizero3_debian_trixie_13.8_server_linux7.4-v1.3.img.xz
+# 应输出 981538ccd4241f67a038a85b7010a440977f90abc5608fb356328ce7f99a3441
+xzcat Orangepizero3_debian_trixie_13.8_server_linux7.4-v1.3.img.xz \
   | sudo dd of=/dev/sdX bs=4M status=progress conv=fsync
 sync
 ```
@@ -107,6 +112,9 @@ sudo apt update && sudo apt upgrade -y
 uname -r                         # 7.4.0-opi1
 cat /etc/debian_version          # 13.8
 timedatectl | grep 'Time zone'   # Asia/Shanghai
+cat /sys/devices/system/cpu/cpufreq/policy0/scaling_available_frequencies
+                                 # 480000 720000 ... 1416000
+cat /sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq
 systemctl --failed               # 无失败单元
 ip a                             # end0 DHCP 地址
 df -h /                          # 已扩展到 SD 卡容量
@@ -134,8 +142,11 @@ glmark2-es2-drm --winsys-options drm-device=/dev/dri/card1
 
 ## 已知现象与限制
 
-- **v1.2 仅完成静态验收（PASS=104 FAIL=0），未重新烧录实板**；GPU/HDMI 上板实测报告沿用 v1.1
-  （v1.2 对内核的改动为补丁副作用修正与电压一致性调整，未改变渲染路径）。
+- **v1.3 仅完成静态验收（PASS=107 FAIL=0），未重新烧录实板测试完整启动**；CPU 调频修复已在实板
+  （旧 v1.0 镜像手动加载 cpufreq 模块）验证，1416 MHz 下 sysbench 提升约 40%；GPU/HDMI 上板实测报告沿用 v1.1
+  （v1.2/v1.3 未改变 GPU/HDMI 渲染路径）。
+- 因开发板 efuse speedbin 为 0，主线 OPP 对 speed0 最高只开放 1416 MHz（厂商 6.1 内核跑到约 1509 MHz）；
+  按频率归一化后 7.4 与 6.1 性能基本一致。
 - **不含 Wi‑Fi / 蓝牙**、Docker；如需请自行安装（板载 UWE5622 需额外驱动与固件）。
 - `peglgears` 退出后 panfrost 可能记录一条 teardown page fault（渲染过程中正常，不影响系统）。
 - HDMI 画面随系统启动约 10 秒出现（rootfs 挂载后加载 sun4i-drm 模块）。
@@ -143,9 +154,19 @@ glmark2-es2-drm --winsys-options drm-device=/dev/dri/card1
   （`/sys/kernel/debug/dri/1800000.gpu/clients`、`gems`）观察 GPU 负载/显存；`nvtop` 会提示
   `Profiling state not available in Panfrost`。
 - 内核为本地自编译，不跟随 Debian `linux-image-arm64` 更新；安全更新需重新编译内核。
-- GNOME 桌面镜像另有 `releases/gnome-v1.0/`（基于 v1.0 代码线；v1.2 本次未重建 GNOME 镜像）。
+- GNOME 桌面镜像另有 `releases/gnome-v1.0/`（基于 v1.0 代码线；v1.3 本次未重建 GNOME 镜像）。
 
 ---
+
+## v1.3 变更（相对 v1.2）
+
+- **CPU 调频修复**：内核配置将 `CONFIG_ARM_ALLWINNER_SUN50I_CPUFREQ_NVMEM`、`CONFIG_CPUFREQ_DT`、
+  `CONFIG_NVMEM_SUNXI_SID` 由 `=m` 改为 `=y` 内置。此前启动时模块不自动加载，CPU 固定在约 1008 MHz；
+  修复后自动出现 `cpufreq/policy0`（480–1416 MHz）。
+- **实板验证**：在旧镜像上手动加载 `sun50i_cpufreq_nvmem` + `cpufreq_dt` 后，1416 MHz 测得
+  sysbench 单核 285.92、四核 1144.62 events/s（较 1008 MHz 提升 40.5%），OpenSSL SHA-256 16KB
+  417.6→585.7 MB/s；与 Debian 12 + Linux 6.1.31（1509 MHz）按频率归一化后基本持平。
+- `02-build-kernel.sh` / `05-verify-image.sh` 增加 cpufreq/nvmem 内置检查，静态验收 PASS=107 FAIL=0。
 
 ## v1.2 变更（相对 v1.1）
 

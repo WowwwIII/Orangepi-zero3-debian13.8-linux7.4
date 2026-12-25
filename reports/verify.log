@@ -1,4 +1,4 @@
-[12:54:40] 静态验收 start: /home/mechrevo/文档/Orangepi zero3/debian13.8 + linux7.4/dist/Orangepizero3_debian_trixie_13.8_server_linux7.4.img (v1)
+[19:11:32] 静态验收 start: /home/mechrevo/文档/Orangepi zero3/debian13.8 + linux7.4/dist/Orangepizero3_debian_trixie_13.8_server_linux7.4.img (v1)
 PASS  镜像大小 = 4294967296
 PASS  MBR 签名 0x55AA
 PASS  SPL eGON.BT0 @ 8196
@@ -48,6 +48,9 @@ PASS  内核配置 SERIAL_8250_DW=y
 PASS  内核配置 SERIAL_8250_CONSOLE=y
 PASS  内核配置 EXT4_FS=y
 PASS  内核配置 JBD2=y
+PASS  内核配置 ARM_ALLWINNER_SUN50I_CPUFREQ_NVMEM=y
+PASS  内核配置 CPUFREQ_DT=y
+PASS  内核配置 NVMEM_SUNXI_SID=y
 PASS  debian_version = 13.8
 PASS  os-release: ID=debian
 PASS  os-release: VERSION_CODENAME=trixie
@@ -103,5 +106,5 @@ PASS  模块 sun4i-tcon.ko.xz 存在
 PASS  模块 sun8i-drm-hdmi.ko.xz 存在
 PASS  modules.dep 含 sun8i-drm-hdmi
 PASS  DTB video-codec 无 iommus 属性
-[12:54:40] 静态验收结果: PASS=104 FAIL=0
-[12:54:42] P5 完成（v1）
+[19:11:32] 静态验收结果: PASS=107 FAIL=0
+[19:11:34] P5 完成（v1）

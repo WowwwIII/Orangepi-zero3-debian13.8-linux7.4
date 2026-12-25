@@ -105,16 +105,21 @@ bash scripts/05-verify-image.sh v1  # 需要 sudo；静态验收
   有线网卡模块开机加载、首启自动扩容服务、补丁 0002 OPP 电压 ≥900 mV 对齐、补丁 0005 pad-select
   quirk 化、验收脚本 pipefail/离线符号链接/限定 video-codec IOMMU 检查修复
   - v1.2 仅做静态验收，未重新烧录实板；GPU/HDMI 上板实测结果沿用 v1.1（v1.2 改动为补丁副作用修正与构建/验收加固）
+- [x] **v1.3 CPU 调频修复**（2026-12-25，PASS=107 FAIL=0）：将 `ARM_ALLWINNER_SUN50I_CPUFREQ_NVMEM`、
+  `CPUFREQ_DT`、`NVMEM_SUNXI_SID` 改为内核内置，CPU 从固定约 1008 MHz 恢复为 480–1416 MHz 调频；
+  实板手动加载模块验证 1416 MHz 下 sysbench 单核 203.53→285.92、四核 814.42→1144.62 events/s（+40.5%）
+  - v1.3 新镜像未重新烧录实板；GPU/HDMI 上板实测结果沿用 v1.1（渲染路径未变）
 
-v1 最终产物（`dist/`，对应 v1.2）：
-- `Orangepizero3_debian_trixie_13.8_server_linux7.4.img`（4 GiB，sha256 `98b36c1aebdcbf4cdb60bad458524d4eb22d4444a549e4f41db897bf6faed4bd`）
-- `Orangepizero3_debian_trixie_13.8_server_linux7.4.img.xz`（221,837,316 字节，sha256 `1a570844f214973036f82fd469bcd51842dc81a82568569b073599476b27967e`）
+v1 最终产物（`dist/`，对应 v1.3）：
+- `Orangepizero3_debian_trixie_13.8_server_linux7.4.img`（4 GiB，sha256 `a0c7cf79336574bda929c5cabb918f9fae87919623b07447160195641e215ce6`）
+- `Orangepizero3_debian_trixie_13.8_server_linux7.4.img.xz`（220,899,968 字节，sha256 `981538ccd4241f67a038a85b7010a440977f90abc5608fb356328ce7f99a3441`）
 
 版本快照：
 - `releases/v1.0/`：第一完整版本（2026-12-24，静态验收 PASS=84）
 - `releases/v1.1/`：加入 `systemd-timesyncd`（国内 NTP）+ `fake-hwclock`（修复无 RTC 导致
   开机时钟早于仓库签名、`apt update` 失败的问题），静态验收 PASS=91
 - `releases/v1.2/`：构建与验收加固版（2026-12-25，静态验收 PASS=104；镜像因模块 strip 明显变小）
+- `releases/v1.3/`：CPU 调频修复版（2026-12-25，静态验收 PASS=107；内置 cpufreq/nvmem，480–1416 MHz）
 - `releases/gnome-v1.0/`：第一版 GNOME 桌面镜像（8 GiB，Debian 13.8 + Linux 7.4 + Panfrost + HDMI +
   GNOME 48/GDM3 Wayland + zram + 中文字体），静态验收 PASS=107
 

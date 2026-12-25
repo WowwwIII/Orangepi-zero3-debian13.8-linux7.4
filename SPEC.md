@@ -4,7 +4,7 @@
 - 目标系统：Debian 13.8（Trixie，server）
 - 目标内核：Linux 7.4（主线 7.4.0）
 - 构建方式：**全新制作**（非移植、非原地升级），rootfs 由 `debootstrap` 从头生成
-- 状态：v1.2 构建与静态验收完成（2026-12-25）
+- 状态：v1.3 构建与静态验收完成（2026-12-25）
 
 ---
 
@@ -53,6 +53,7 @@
   `config/kernel/config-7.4.0-opi1-v0`（最小系统，不含 GPU/HDMI）与 `config/kernel/config-7.4.0-opi1-v1`
   （GPU + HDMI），并确认启动关键驱动为内置（`=y`）：`I2C_MV64XXX`、`MFD_AXP20X`、`MFD_AXP20X_I2C`、
   `REGULATOR_AXP20X`、`REGULATOR_FIXED_VOLTAGE`、`MMC_SUNXI`、`DMA_SUN6I`、`DEVTMPFS_MOUNT`；
+  CPU 调频相关 `ARM_ALLWINNER_SUN50I_CPUFREQ_NVMEM`、`CPUFREQ_DT`、`NVMEM_SUNXI_SID` 同样内置（480–1416 MHz）；
 - 本地版本：`CONFIG_LOCALVERSION="-opi1"` 写入配置 → `7.4.0-opi1`，脚本用 `make O="$BUILD_DIR" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-` 构建并校验；
 - 补丁：`config/kernel/patches/` 共 7 个（PPU always-on 修复、GPU OPP/DCDC1 900mV、H616 display/HDMI 节点、
   Zero3 HDMI 使能、TCON pad-select（quirk 保护）、H616 HDMI PHY、IOMMU 消费者移除）。
