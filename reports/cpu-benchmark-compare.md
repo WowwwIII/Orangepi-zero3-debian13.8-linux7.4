@@ -82,3 +82,56 @@
   （`kernel-v1/config-7.4.0-opi1` 确认）。
 - 重建 `rootfs-v1` / 镜像并通过静态验收：`PASS=107 FAIL=0`（新增 3 项 cpufreq/nvmem 内置检查）。
 - 修复版已发布为 v1.3（镜像位于 `dist/` / `releases/v1.3/`）。
+
+## 修复后实板复测（1413–1416 MHz，2026-12-25）
+
+用户在实际开发板启用调频后的完整复测（镜像仍为 v1.0 代码线，手动加载模块；v1.3 已内置）：
+
+| 指标 | Debian 12 + 6.1.31 @1509MHz | Linux 7.4 @1008MHz（修复前） | Linux 7.4 @1413MHz（修复后） | 7.4@1413 / 6.1 |
+|---|---:|---:|---:|---:|
+| 实测频率 | 1509 MHz | 1005 MHz | 1413 MHz | 93.6% |
+| sysbench 1T (events/s) | 296.52 | 203.53 | 285.80 | 96.4% |
+| sysbench 4T (events/s) | 1185.26 | 814.42 | 1144.18 | 96.5% |
+| 7-Zip mt1 Tot (MIPS) | 1351 | 1164 | 1547 | 114.5% |
+| 7-Zip mt4 Tot (MIPS) | 4463 | 3964 | 5217 | 116.9% |
+| OpenSSL SHA-256 16KB | 633263.45k | 417617.24k | 581282.47k | 91.8% |
+| OpenSSL AES-256-CBC 16KB | 704981.67k | 469630.98k | 660138.67k | 93.6% |
+
+- 相对修复前（1008 MHz）：sysbench 1T/4T +40.4%/+40.5%，7z mt1/mt4 Tot +32.9%/+31.6%，
+  OpenSSL SHA-256/AES-256 16KB +39.2%/+40.6%。
+- OpenSSL AES 比值 93.6% 与频率比 1413/1509=93.6% 完全一致；sysbench 差值 3.5% 也基本由频率差解释。
+- 7-Zip 结果高于 6.1，但两边 7-Zip 版本/编译器不同（7-Zip 25.01/GCC14 vs 7-Zip 26.01+p7zip16.02/GCC12），
+  7z 数据不能直接作为内核性能结论；以 sysbench 与 OpenSSL 为准。
+- 剩余与 6.1 的约 3–4% 差距来自 1416 vs 1509 MHz 上限（开发板 efuse speedbin 0 的主线 OPP 限制）。
+- 原始记录：`reports/cpu-benchmark-linux7.4-cpufreq-fixed-20261225.md`。
+
+## H6 参考实验：1.8GHz（2026-12-25 实板）
+
+参考 H6 OPP（1800MHz@1160mV、DCDC2 1200mV、thermal cooling-maps）后，实验 DTB 在开发板验证：
+1488/1608/1704/1800 MHz 均可用；1800MHz 4T 持续 60s 稳定在 1455.46 events/s、最高 48.7°C，
+sysbench 1T 363.87、OpenSSL SHA-256 16KB 742.1MB/s、7z mt4 Tot 6258 MIPS。
+详见 `reports/cpu-benchmark-1800mhz-test.md`。实验补丁在 `config/kernel/patches-experimental/`，
+未并入正式镜像。
+
+## 超频上限结论（2026-12-25）
+
+最终采用 1800MHz@1160mV（完整通过 60s 四核 + OpenSSL + 7z）。1872/1944/2016/2040/2088/2304
+均在不同负载下出现挂起或 oops，详见 `reports/cpu-overclock-attempts-20261225.md`。
+开发板已安装稳定 1800 DTB 与 max=1800000 开机限制服务。
+
+## 完整脚本跑分 @1800MHz（2026-12-25 14:20，CPU governor=performance）
+
+来源：`reports/cpu-benchmark-1800-full-20261225.txt`（开发板 `/tmp/cpu-benchmark-20261225-142012.txt`）
+
+| 指标 | Debian 12 + 6.1 @1509MHz | Debian 13.8 + 7.4 @1800MHz | 7.4 / 6.1 |
+|---|---:|---:|---:|
+| 频率 | 1509 MHz | 1800 MHz | 1.193× |
+| sysbench 1T | 296.52 | 363.86 | 1.227× |
+| sysbench 4T | 1185.26 | 1455.62 | 1.228× |
+| 7-Zip mt1 Tot | 1351 | 1879 | 1.391×* |
+| 7-Zip mt4 Tot | 4463 | 6273 | 1.406×* |
+| OpenSSL SHA-256 16KB | 633263.45k | 747061.25k | 1.180× |
+| OpenSSL AES-256-CBC 16KB | 704981.67k | 841441.69k | 1.194× |
+| 温度（测试前/后） | — | 42.99 / 49.88 °C | — |
+
+*7-Zip 版本/编译器不同，不完全可比；按每 MHz 归一化后 sysbench +2.9%、AES +0.1%、SHA-256 -1.1%。

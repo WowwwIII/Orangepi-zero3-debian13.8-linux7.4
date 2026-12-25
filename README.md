@@ -120,6 +120,7 @@ v1 最终产物（`dist/`，对应 v1.3）：
   开机时钟早于仓库签名、`apt update` 失败的问题），静态验收 PASS=91
 - `releases/v1.2/`：构建与验收加固版（2026-12-25，静态验收 PASS=104；镜像因模块 strip 明显变小）
 - `releases/v1.3/`：CPU 调频修复版（2026-12-25，静态验收 PASS=107；内置 cpufreq/nvmem，480–1416 MHz）
+- **v1.3 特殊固件分支 `v1.3-1.8g`**：在 v1.3 基础上参考全志 H6 的 CPU OPP/电压/热降频配置，稳定运行 1800MHz @1160mV（DCDC2 max 1200mV，含 thermal cooling-maps）；仅作为特殊超频固件分支，不进入标准 v1.3 镜像（1872MHz 及以上负载测试不稳定）
 - `releases/gnome-v1.0/`：第一版 GNOME 桌面镜像（8 GiB，Debian 13.8 + Linux 7.4 + Panfrost + HDMI +
   GNOME 48/GDM3 Wayland + zram + 中文字体），静态验收 PASS=107
 

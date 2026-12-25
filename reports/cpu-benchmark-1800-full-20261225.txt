@@ -1,0 +1,158 @@
+===== 2026-12-25 14:20:12 =====
+Linux orangepizero3 7.4.0-opi1 #3 SMP PREEMPT Thu Dec 24 16:09:16 CST 2026 aarch64 GNU/Linux
+debian_version=13.8
+governor=performance
+max_freq=1800000
+available_frequencies=480000 720000 936000 1008000 1104000 1200000 1320000 1416000 1488000 1608000 1704000 1800000 
+cur_freq=1800000
+vdd_cpu_uv=1160000
+temp_before=42992
+
+===== sysbench CPU 1T =====
+sysbench 1.0.20 (using system LuaJIT 2.1.1723681758)
+
+Running the test with following options:
+Number of threads: 1
+Initializing random number generator from current time
+
+
+Prime numbers limit: 20000
+
+Initializing worker threads...
+
+Threads started!
+
+CPU speed:
+    events per second:   363.86
+
+General statistics:
+    total time:                          10.0011s
+    total number of events:              3641
+
+Latency (ms):
+         min:                                    2.74
+         avg:                                    2.75
+         max:                                    2.84
+         95th percentile:                        2.76
+         sum:                                 9998.87
+
+Threads fairness:
+    events (avg/stddev):           3641.0000/0.00
+    execution time (avg/stddev):   9.9989/0.00
+
+
+===== sysbench CPU 4T =====
+sysbench 1.0.20 (using system LuaJIT 2.1.1723681758)
+
+Running the test with following options:
+Number of threads: 4
+Initializing random number generator from current time
+
+
+Prime numbers limit: 20000
+
+Initializing worker threads...
+
+Threads started!
+
+CPU speed:
+    events per second:  1455.62
+
+General statistics:
+    total time:                          10.0020s
+    total number of events:              14567
+
+Latency (ms):
+         min:                                    2.74
+         avg:                                    2.75
+         max:                                    3.64
+         95th percentile:                        2.76
+         sum:                                40001.26
+
+Threads fairness:
+    events (avg/stddev):           3641.7500/0.83
+    execution time (avg/stddev):   10.0003/0.00
+
+
+===== 7-Zip mt1 =====
+
+7-Zip 25.01 (arm64) : Copyright (c) 1999-2025 Igor Pavlov : 2025-08-03
+ 64-bit arm_v:8-A locale=C.UTF-8 Threads:4 OPEN_MAX:1024, ASM
+
+ mt1
+Compiler:  ver:14.2.0 GCC 14.2.0 : UNALIGNED
+Linux : 7.4.0-opi1 : #3 SMP PREEMPT Thu Dec 24 16:09:16 CST 2026 : aarch64
+PageSize:4KB THP:always hwcap:8FF:CRC32:SHA1:SHA2:AES:ASIMD
+arm64
+
+1T CPU Freq (MHz):  1795  1797  1797  1797  1797  1797  1797
+
+RAM size:    1970 MB,  # CPU hardware threads:   4
+RAM usage:    437 MB,  # Benchmark threads:      1
+
+                       Compressing  |                  Decompressing
+Dict     Speed Usage    R/U Rating  |      Speed Usage    R/U Rating
+         KiB/s     %   MIPS   MIPS  |      KiB/s     %   MIPS   MIPS
+
+22:       1253   100   1221   1220  |      29727   100   2537   2538
+23:       1211   100   1237   1235  |      28935   100   2504   2505
+24:       1194   100   1284   1284  |      28144   100   2474   2471
+25:       1175   100   1342   1342  |      27410   100   2443   2440
+----------------------------------  | ------------------------------
+Avr:      1208   100   1271   1270  |      28554   100   2490   2488
+Tot:             100   1880   1879
+
+===== 7-Zip mt4 =====
+
+7-Zip 25.01 (arm64) : Copyright (c) 1999-2025 Igor Pavlov : 2025-08-03
+ 64-bit arm_v:8-A locale=C.UTF-8 Threads:4 OPEN_MAX:1024, ASM
+
+ mt4
+Compiler:  ver:14.2.0 GCC 14.2.0 : UNALIGNED
+Linux : 7.4.0-opi1 : #3 SMP PREEMPT Thu Dec 24 16:09:16 CST 2026 : aarch64
+PageSize:4KB THP:always hwcap:8FF:CRC32:SHA1:SHA2:AES:ASIMD
+arm64
+
+1T CPU Freq (MHz):  1777  1785  1791  1797  1796  1797  1797
+2T CPU Freq (MHz): 200% 1796   200% 1797  
+4T CPU Freq (MHz): 400% 1796   399% 1797  
+
+RAM size:    1970 MB,  # CPU hardware threads:   4
+RAM usage:    889 MB,  # Benchmark threads:      4
+
+                       Compressing  |                  Decompressing
+Dict     Speed Usage    R/U Rating  |      Speed Usage    R/U Rating
+         KiB/s     %   MIPS   MIPS  |      KiB/s     %   MIPS   MIPS
+
+22:       3345   361    901   3254  |     108380   400   2314   9246
+23:       3304   370    909   3367  |     105846   399   2297   9159
+24:       3267   373    942   3513  |     102960   398   2267   9036
+25:       3216   371    989   3673  |     100433   399   2240   8939
+----------------------------------  | ------------------------------
+Avr:      3283   369    935   3452  |     104405   399   2279   9095
+Tot:             384   1607   6273
+
+===== OpenSSL SHA-256 =====
+version: 3.5.10
+built on: Tue Dec  1 21:17:49 2026 UTC
+options: bn(64,64)
+compiler: gcc -fPIC -pthread -Wa,--noexecstack -Wall -fzero-call-used-regs=used-gpr -Wa,--noexecstack -g -O2 -Werror=implicit-function-declaration -ffile-prefix-map=/build/reproducible-path/openssl-3.5.10=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -DOPENSSL_USE_NODELETE -DOPENSSL_PIC -DOPENSSL_BUILDING_OPENSSL -DZLIB -DZSTD -DNDEBUG -Wdate-time -D_FORTIFY_SOURCE=2
+CPUINFO: OPENSSL_armcap=0xbd
+The 'numbers' are in 1000s of bytes per second processed.
+type             16 bytes     64 bytes    256 bytes   1024 bytes   8192 bytes  16384 bytes
+sha256           11673.68k    44590.12k   152655.19k   387380.57k   704653.99k   747061.25k
+
+===== OpenSSL AES-256-CBC =====
+version: 3.5.10
+built on: Tue Dec  1 21:17:49 2026 UTC
+options: bn(64,64)
+compiler: gcc -fPIC -pthread -Wa,--noexecstack -Wall -fzero-call-used-regs=used-gpr -Wa,--noexecstack -g -O2 -Werror=implicit-function-declaration -ffile-prefix-map=/build/reproducible-path/openssl-3.5.10=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -DOPENSSL_USE_NODELETE -DOPENSSL_PIC -DOPENSSL_BUILDING_OPENSSL -DZLIB -DZSTD -DNDEBUG -Wdate-time -D_FORTIFY_SOURCE=2
+CPUINFO: OPENSSL_armcap=0xbd
+The 'numbers' are in 1000s of bytes per second processed.
+type             16 bytes     64 bytes    256 bytes   1024 bytes   8192 bytes  16384 bytes
+AES-256-CBC     115677.27k   327685.74k   595962.28k   765676.54k   834303.32k   841441.69k
+
+===== 结束 =====
+cur_freq=1800000
+vdd_cpu_uv=1160000
+temp_after=49877

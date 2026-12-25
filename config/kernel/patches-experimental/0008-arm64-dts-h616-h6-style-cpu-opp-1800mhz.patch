@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Orange Pi Zero 3 Debian 13.8 + Linux 7.4 project
+Subject: [PATCH] arm64: dts: allwinner: h616: reference H6 CPU OPP for 1800 MHz
+
+Reference the mainline Allwinner H6 CPU OPP table (1800 MHz at 1160 mV for
+speed0, DCDC2 max 1200 mV) to add speed0 OPPs 1488/1608/1704/1800 MHz to
+H616/H618, raise Orange Pi Zero 3 vdd-cpu max from 1100 to 1200 mV, and add
+H6-style thermal cooling-maps to the H616 CPU thermal zone (trip 70 C).
+Experimental overclock patch; not included in release patches/ by default.
+---
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h616-cpu-opp.dtsi
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h616-cpu-opp.dtsi
+@@ -106,6 +106,35 @@
+ 			clock-latency-ns = <244144>; /* 8 32k periods */
+ 			opp-supported-hw = <0x2a>;
+ 		};
++
++		/* H6-style extra speed0 OPPs (sun50i-h6-cpu-opp.dtsi) */
++		opp-1488000000 {
++			opp-hz = /bits/ 64 <1488000000>;
++			opp-microvolt-speed0 = <1060000 1060000 1200000>;
++			clock-latency-ns = <244144>; /* 8 32k periods */
++			opp-supported-hw = <0x01>;
++		};
++
++		opp-1608000000 {
++			opp-hz = /bits/ 64 <1608000000>;
++			opp-microvolt-speed0 = <1090000 1090000 1200000>;
++			clock-latency-ns = <244144>; /* 8 32k periods */
++			opp-supported-hw = <0x01>;
++		};
++
++		opp-1704000000 {
++			opp-hz = /bits/ 64 <1704000000>;
++			opp-microvolt-speed0 = <1120000 1120000 1200000>;
++			clock-latency-ns = <244144>; /* 8 32k periods */
++			opp-supported-hw = <0x01>;
++		};
++
++		opp-1800000000 {
++			opp-hz = /bits/ 64 <1800000000>;
++			opp-microvolt-speed0 = <1160000 1160000 1200000>;
++			clock-latency-ns = <244144>; /* 8 32k periods */
++			opp-supported-hw = <0x01>;
++		};
+ 	};
+ };
+ 
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h618-orangepi-zero3.dts
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h618-orangepi-zero3.dts
+@@ -94,7 +94,7 @@
+ 			reg_dcdc2: dcdc2 {
+ 				regulator-always-on;
+ 				regulator-min-microvolt = <810000>;
+-				regulator-max-microvolt = <1100000>;
++				regulator-max-microvolt = <1200000>;
+ 				regulator-name = "vdd-cpu";
+ 			};
+ 
+--- a/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
++++ b/arch/arm64/boot/dts/allwinner/sun50i-h616.dtsi
+@@ -1295,6 +1295,16 @@
+ 					hysteresis = <0>;
+ 				};
+ 			};
++
++			cooling-maps {
++				map0 {
++					trip = <&cpu_target>;
++					cooling-device = <&cpu0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu1 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu2 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu3 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++			};
+ 		};
+ 
+ 		gpu-thermal {

@@ -1,0 +1,16 @@
+[23:53:57] v1.3-1.8g verify start: /home/mechrevo/文档/Orangepi zero3/debian13.8 + linux7.4/dist/Orangepizero3_debian_trixie_13.8_server_linux7.4-v1.3-1.8g.img
+PASS  image size 4GiB
+PASS  SPL eGON.BT0
+PASS  partition start 8192
+PASS  debian_version 13.8
+PASS  kernel Image unchanged v1.3
+PASS  DTB is stable1800
+PASS  cpufreq config built-in
+PASS  CPU OPP max = 1800MHz
+PASS  no CPU OPP > 1800MHz
+PASS  DCDC2 max 1200mV
+PASS  thermal cooling-maps present
+PASS  initrd/uInitrd present
+PASS  extlinux.conf present
+PASS  rootfs UUID in fstab
+[23:53:57] PASS=14 FAIL=0
