@@ -1,0 +1,12 @@
+[Unit]
+Description=Grow root partition to fill SD card
+After=local-fs.target
+ConditionPathExists=/etc/orangepi-growroot
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'growpart /dev/mmcblk0 1 || true; resize2fs /dev/mmcblk0p1'
+ExecStartPost=/bin/rm -f /etc/orangepi-growroot
+
+[Install]
+WantedBy=multi-user.target

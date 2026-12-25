@@ -1,34 +1,71 @@
 #!/usr/bin/env bash
-# P3：debootstrap 构建 Debian 13.8 arm64 rootfs（v0 最小系统），
+# P3：debootstrap 构建 Debian 13.8 arm64 rootfs（v0/v1/gnome），
 #     配置源、账号、SSH、网络、串口 getty，并安装自编译的 7.4 内核与 initramfs。
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/chroot.sh"
 require_root
-VARIANT="${1:-v0}"
-if [[ "$VARIANT" == "v1" ]]; then
-    state_require kernel
-    STATE_NAME="rootfs"
-    VARIANT_LABEL="v1-gpu"
-elif [[ "$VARIANT" == "gnome" ]]; then
-    state_require kernel
-    STATE_NAME="rootfs-gnome"
-    VARIANT_LABEL="gnome"
-else
-    state_require kernel-v0
-    STATE_NAME="rootfs-v0"
-    VARIANT_LABEL="v0-minimal"
-fi
-require_cmd debootstrap rsync mkimage xz
 
+if [[ -z "${OPZ3_PRIVATE_MNT_NS:-}" ]]; then
+    require_cmd unshare
+    export OPZ3_PRIVATE_MNT_NS=1
+    exec unshare --mount --propagation private -- bash "$(readlink -f "$0")" "$@"
+fi
+
+VARIANT="${1:-v0}"
+case "$VARIANT" in
+    v0)
+        KERNEL_VARIANT="v0"
+        VARIANT_LABEL="v0-minimal"
+        STATE_NAME="rootfs-v0"
+        ;;
+    v1)
+        KERNEL_VARIANT="v1"
+        VARIANT_LABEL="v1-gpu"
+        STATE_NAME="rootfs-v1"
+        ;;
+    gnome)
+        KERNEL_VARIANT="v1"
+        VARIANT_LABEL="gnome"
+        STATE_NAME="rootfs-gnome"
+        ;;
+    *) die "未知变体: $VARIANT（支持 v0|v1|gnome）" ;;
+esac
+
+KERNEL_ARTIFACT_DIR="$WORK_DIR/kernel-$KERNEL_VARIANT"
+ROOTFS_DIR="$WORK_DIR/rootfs-$VARIANT"
+MANIFEST_DIR="$WORK_DIR/manifest/$VARIANT"
 ROOTFS="$ROOTFS_DIR"
-findmnt -rn "$ROOTFS" >/dev/null 2>&1 && die "$ROOTFS 仍处于挂载状态"
+state_require "kernel-$KERNEL_VARIANT"
+require_cmd debootstrap rsync mkimage xz depmod
+
+KSUM="$WORK_DIR/manifest/$KERNEL_VARIANT/kernel-summary-$KERNEL_VARIANT.txt"
+[[ -f "$KSUM" ]] || die "缺少内核构建摘要: $KSUM（先执行 02-build-kernel.sh $KERNEL_VARIANT）"
+[[ "$(awk -F= '$1 == "variant" { print $2; exit }' "$KSUM")" == "$KERNEL_VARIANT" ]] \
+    || die "内核产物变体不匹配: $KSUM"
+
 mkdir -p "$MANIFEST_DIR"
-cleanup() { chroot_umount_env "$ROOTFS" || true; }
+cleanup() {
+    chroot_umount_env "$ROOTFS" 2>/dev/null || true
+}
 trap cleanup EXIT
 
-log "清理旧 rootfs 并 debootstrap Debian $DEBIAN_VERSION ($DEBIAN_SUITE, $DEBIAN_ARCH)"
-rm -rf "$ROOTFS"; mkdir -p "$ROOTFS"
+if mounts_under "$ROOTFS"; then
+    log "$ROOTFS 存在残留挂载，尝试卸载"
+    findmnt -rn -R "$ROOTFS" || true
+    chroot_umount_env "$ROOTFS" 2>/dev/null || true
+    if mounts_under "$ROOTFS"; then
+        die "$ROOTFS 仍有残留挂载，拒绝清理；请先手工执行 umount -R $ROOTFS"
+    fi
+fi
+
+OLD_ROOTFS="$ROOTFS.old.$$"
+if [[ -e "$ROOTFS" ]]; then
+    mv "$ROOTFS" "$OLD_ROOTFS" || die "无法移走 $ROOTFS（可能仍有挂载）"
+fi
+mkdir -p "$ROOTFS"
+
+log "debootstrap Debian $DEBIAN_VERSION ($DEBIAN_SUITE, $DEBIAN_ARCH)"
 debootstrap --arch="$DEBIAN_ARCH" --keyring="$DEBIAN_KEYRING" --components=main \
     "$DEBIAN_SUITE" "$ROOTFS" "$DEBIAN_MIRROR" > "$MANIFEST_DIR/debootstrap.log" 2>&1 \
     || { tail -30 "$MANIFEST_DIR/debootstrap.log"; die "debootstrap 失败"; }
@@ -51,7 +88,7 @@ chroot_run "$ROOTFS" apt-get -y --no-install-recommends upgrade > "$MANIFEST_DIR
 log "安装基础软件包"
 PKGS=(systemd-sysv systemd-resolved systemd-timesyncd udev kmod dbus openssh-server sudo iproute2 iputils-ping
       initramfs-tools locales ca-certificates vim-tiny less rsync e2fsprogs
-      usbutils pciutils procps fake-hwclock)
+      usbutils pciutils procps fake-hwclock tzdata cloud-guest-utils)
 if [[ "$VARIANT" == "v1" || "$VARIANT" == "gnome" ]]; then
     # Mali-G31 / Panfrost 用户态（Mesa 25）+ 验证工具
     PKGS+=(libgl1-mesa-dri libegl-mesa0 libgles2 libgbm1 mesa-utils
@@ -65,12 +102,14 @@ chroot_run "$ROOTFS" apt-get -y --no-install-recommends install "${PKGS[@]}" \
     > "$MANIFEST_DIR/apt-install.log" 2>&1 \
     || { tail -30 "$MANIFEST_DIR/apt-install.log"; die "基础包安装失败"; }
 
-log "系统标识与网络/账号配置"
+log "系统标识、时区与网络/账号配置"
 install -m 0644 "$PROJECT_ROOT/config/rootfs/hostname" "$ROOTFS/etc/hostname"
 install -m 0644 "$PROJECT_ROOT/config/rootfs/hosts" "$ROOTFS/etc/hosts"
 sed -e "s|@ROOTFS_UUID@|$ROOTFS_UUID|g" \
     "$PROJECT_ROOT/config/rootfs/fstab.template" > "$ROOTFS/etc/fstab"
 printf 'LANG=C.UTF-8\n' > "$ROOTFS/etc/default/locale"
+ln -sfn /usr/share/zoneinfo/Asia/Shanghai "$ROOTFS/etc/localtime"
+printf 'Asia/Shanghai\n' > "$ROOTFS/etc/timezone"
 
 # 有线网络：systemd-networkd DHCP（按 Type=ether 匹配，不依赖接口名）
 mkdir -p "$ROOTFS/etc/systemd/network"
@@ -78,6 +117,10 @@ install -m 0644 "$PROJECT_ROOT/config/rootfs/20-wired.network" \
     "$ROOTFS/etc/systemd/network/20-wired.network"
 rm -f "$ROOTFS/etc/resolv.conf"
 ln -sfn /run/systemd/resolve/stub-resolv.conf "$ROOTFS/etc/resolv.conf"
+
+# 网卡驱动/PHY 模块开机加载
+mkdir -p "$ROOTFS/etc/modules-load.d"
+printf 'dwmac-sun8i\nmotorcomm\n' > "$ROOTFS/etc/modules-load.d/ethernet.conf"
 
 # SSH
 mkdir -p "$ROOTFS/etc/ssh/sshd_config.d"
@@ -94,8 +137,12 @@ install -m 0644 "$PROJECT_ROOT/config/rootfs/initramfs-orangepi.conf" \
 mkdir -p "$ROOTFS/etc/systemd/timesyncd.conf.d"
 install -m 0644 "$PROJECT_ROOT/config/rootfs/10-orangepi-timesync.conf" \
     "$ROOTFS/etc/systemd/timesyncd.conf.d/10-orangepi.conf"
-mkdir -p "$ROOTFS/etc"
 date -u +'%Y-%m-%d %H:%M:%S' > "$ROOTFS/etc/fake-hwclock.data"
+
+# 首启扩容：growpart + resize2fs（成功后删除 /etc/orangepi-growroot 标记）
+install -m 0644 "$PROJECT_ROOT/config/rootfs/orangepi-growroot.service" \
+    "$ROOTFS/etc/systemd/system/orangepi-growroot.service"
+touch "$ROOTFS/etc/orangepi-growroot"
 
 log "创建账号（root/$ROOT_PASSWORD, $USER_NAME/$USER_PASSWORD）"
 printf 'root:%s\n' "$ROOT_PASSWORD" | chroot_run "$ROOTFS" chpasswd
@@ -114,7 +161,7 @@ SUBSYSTEM=="drm", KERNEL=="card[0-9]*", GROUP="video", MODE="0660"
 RULE
 fi
 
-log "启用服务（ssh / networkd / resolved / timesyncd / fake-hwclock / serial-getty@ttyS0）"
+log "启用服务（ssh / networkd / resolved / timesyncd / fake-hwclock / growroot / serial-getty@ttyS0）"
 chroot_run "$ROOTFS" systemctl enable ssh.service >/dev/null 2>&1 || true
 chroot_run "$ROOTFS" systemctl enable systemd-networkd.service >/dev/null 2>&1 || true
 chroot_run "$ROOTFS" systemctl enable systemd-networkd.socket >/dev/null 2>&1 || true
@@ -123,6 +170,7 @@ chroot_run "$ROOTFS" systemctl enable systemd-timesyncd.service >/dev/null 2>&1 
 chroot_run "$ROOTFS" systemctl enable fake-hwclock-load.service >/dev/null 2>&1 || true
 chroot_run "$ROOTFS" systemctl enable fake-hwclock-save.timer >/dev/null 2>&1 || true
 chroot_run "$ROOTFS" systemctl enable fake-hwclock-save.service >/dev/null 2>&1 || true
+chroot_run "$ROOTFS" systemctl enable orangepi-growroot.service >/dev/null 2>&1 || true
 chroot_run "$ROOTFS" systemctl enable serial-getty@ttyS0.service >/dev/null 2>&1 || true
 if [[ "$VARIANT" == "gnome" ]]; then
     log "启用 GDM3 / graphical.target / zramswap"
@@ -143,6 +191,8 @@ ln -sfn "vmlinuz-$KERNEL_RELEASE" "$ROOTFS/boot/Image"
 ln -sfn "dtb-$KERNEL_RELEASE" "$ROOTFS/boot/dtb"
 rsync -a "$KERNEL_ARTIFACT_DIR/stage/lib/modules/$KERNEL_RELEASE/" \
     "$ROOTFS/lib/modules/$KERNEL_RELEASE/"
+rm -f "$ROOTFS/lib/modules/$KERNEL_RELEASE/build" \
+      "$ROOTFS/lib/modules/$KERNEL_RELEASE/source"
 
 log "depmod + update-initramfs"
 depmod -a -b "$ROOTFS" "$KERNEL_RELEASE"
@@ -179,10 +229,15 @@ dpkg-query --admindir="$ROOTFS/var/lib/dpkg" -W \
 cp -a "$ROOTFS/var/lib/dpkg/status" "$MANIFEST_DIR/dpkg-status"
 
 chroot_umount_env "$ROOTFS"
+if mounts_under "$ROOTFS"; then
+    die "chroot 卸载后仍有残留挂载: $ROOTFS"
+fi
 trap - EXIT
 
 {
-    echo "variant=$VARIANT_LABEL"
+    echo "variant=$VARIANT"
+    echo "variant_label=$VARIANT_LABEL"
+    echo "kernel_variant=$KERNEL_VARIANT"
     echo "kernel_release=$KERNEL_RELEASE"
     echo "kernel_image_sha256=$(sha256sum "$ROOTFS/boot/vmlinuz-$KERNEL_RELEASE" | awk '{print $1}')"
     echo "dtb_sha256=$(sha256sum "$ROOTFS/boot/dtb-$KERNEL_RELEASE/allwinner/sun50i-h618-orangepi-zero3.dtb" | awk '{print $1}')"
@@ -191,6 +246,10 @@ trap - EXIT
     echo "debian_version=$(cat "$ROOTFS/etc/debian_version" 2>/dev/null || echo unknown)"
     echo "rootfs_size_bytes=$(du -sb "$ROOTFS" | awk '{print $1}')"
 } > "$MANIFEST_DIR/rootfs-summary.txt"
+
+if [[ -n "${OLD_ROOTFS:-}" && -e "$OLD_ROOTFS" ]]; then
+    rm -rf "$OLD_ROOTFS"
+fi
 
 state_mark "$STATE_NAME"
 log "P3 完成（$VARIANT_LABEL）: $ROOTFS"

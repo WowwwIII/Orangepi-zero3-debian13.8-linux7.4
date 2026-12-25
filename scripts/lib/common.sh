@@ -26,3 +26,10 @@ state_mark() {
 state_require() {
     [[ -f "$STATE_DIR/$1.ok" ]] || die "前置阶段未完成: $1（缺少 $STATE_DIR/$1.ok）"
 }
+
+# 目录本身或其下是否有任意挂载点
+mounts_under() {
+    local dir="${1%/}/"
+    [[ -n "${1:-}" && "$dir" != "/" && "$dir" != "" ]] || die "拒绝操作: '$1'"
+    awk -v d="$dir" 'index($5, d) == 1 { found = 1 } END { exit !found }' /proc/self/mountinfo
+}

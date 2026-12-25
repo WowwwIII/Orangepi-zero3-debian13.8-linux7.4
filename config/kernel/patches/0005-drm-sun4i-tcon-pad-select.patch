@@ -1,49 +1,77 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: The-going <48602507+The-going@users.noreply.github.com>
 Date: Thu, 4 Sep 2026 14:22:00 -0400
-Subject: [PATCH 3/4] drm/sun4i: tcon: set the pad select bit
+Subject: [PATCH 3/4] drm/sun4i: tcon: set the pad select bit on H616 TCON TV
 
 The TCON global control register carries a pad select bit that routes the
 TCON's output to the external pads.  Without it the pipeline configures
 and the connector reports connected, but no signal reaches the HDMI
 transmitter.
 
-Set it unconditionally in tcon bind.
+Set it only for the H616 TCON TV (matched via the sun50i-h6-tcon-tv
+compatible) through a quirk flag, so other SoCs are unaffected.
 
 Taken from the Armbian sunxi-6.12 tree
 (patch: add-TCON-global-control-reg-for-pad-selection.patch), rebased
 onto mainline.  Carried here so the H616 HDMI series is reproducible.
-
-
 ---
 diff --git a/drivers/gpu/drm/sun4i/sun4i_tcon.c b/drivers/gpu/drm/sun4i/sun4i_tcon.c
-index bf405a2aa..42d58b6fd 100644
+index bf405a2aa..9d3d8b2f6 100644
 --- a/drivers/gpu/drm/sun4i/sun4i_tcon.c
 +++ b/drivers/gpu/drm/sun4i/sun4i_tcon.c
-@@ -1248,6 +1248,10 @@ static int sun4i_tcon_bind(struct device *dev, struct device *master,
+@@ -1248,6 +1248,11 @@ static int sun4i_tcon_bind(struct device *dev, struct device *master,
  		goto err_free_dclk;
  	}
- 
-+	regmap_update_bits(tcon->regs, SUN4I_TCON_GCTL_REG,
-+			   SUN4I_TCON_GCTL_PAD_SEL,
-+			   SUN4I_TCON_GCTL_PAD_SEL);
+
++	if (tcon->quirks->set_pad_sel)
++		regmap_update_bits(tcon->regs, SUN4I_TCON_GCTL_REG,
++				   SUN4I_TCON_GCTL_PAD_SEL,
++				   SUN4I_TCON_GCTL_PAD_SEL);
 +
  	if (tcon->quirks->has_channel_0) {
  		/*
  		 * If we have an LVDS panel connected to the TCON, we should
+@@ -1518,6 +1523,13 @@ static const struct sun4i_tcon_quirks sun8i_a83t_tv_quirks = {
+ 	.has_channel_1		= true,
+ };
+
++static const struct sun4i_tcon_quirks sun50i_h6_tcon_tv_quirks = {
++	.has_channel_1		= true,
++	.polarity_in_ch0	= true,
++	.set_pad_sel		= true,
++	.set_mux		= sun8i_r40_tcon_tv_set_mux,
++};
++
+ static const struct sun4i_tcon_quirks sun8i_r40_tv_quirks = {
+ 	.has_channel_1		= true,
+ 	.polarity_in_ch0	= true,
+@@ -1559,6 +1571,7 @@ const struct of_device_id sun4i_tcon_of_table[] = {
+ 	{ .compatible = "allwinner,sun8i-a33-tcon", .data = &sun8i_a33_quirks },
+ 	{ .compatible = "allwinner,sun8i-a83t-tcon-lcd", .data = &sun8i_a83t_lcd_quirks },
+ 	{ .compatible = "allwinner,sun8i-a83t-tcon-tv", .data = &sun8i_a83t_tv_quirks },
++	{ .compatible = "allwinner,sun50i-h6-tcon-tv", .data = &sun50i_h6_tcon_tv_quirks },
+ 	{ .compatible = "allwinner,sun8i-r40-tcon-tv", .data = &sun8i_r40_tv_quirks },
+ 	{ .compatible = "allwinner,sun8i-v3s-tcon", .data = &sun8i_v3s_quirks },
+ 	{ .compatible = "allwinner,sun9i-a80-tcon-lcd", .data = &sun9i_a80_tcon_lcd_quirks },
 diff --git a/drivers/gpu/drm/sun4i/sun4i_tcon.h b/drivers/gpu/drm/sun4i/sun4i_tcon.h
-index fa23aa23f..d56c9764f 100644
+index fa23aa23f..3f6c1c8a1 100644
 --- a/drivers/gpu/drm/sun4i/sun4i_tcon.h
 +++ b/drivers/gpu/drm/sun4i/sun4i_tcon.h
 @@ -19,6 +19,7 @@
- 
+
  #define SUN4I_TCON_GCTL_REG			0x0
  #define SUN4I_TCON_GCTL_TCON_ENABLE			BIT(31)
 +#define SUN4I_TCON_GCTL_PAD_SEL				BIT(1)
  #define SUN4I_TCON_GCTL_IOMAP_MASK			BIT(0)
  #define SUN4I_TCON_GCTL_IOMAP_TCON1			(1 << 0)
  #define SUN4I_TCON_GCTL_IOMAP_TCON0			(0 << 0)
+@@ -243,6 +244,7 @@ struct sun4i_tcon_quirks {
+ 	bool    needs_edp_reset; /* a80 edp reset needed for tcon0 access */
+ 	bool	supports_lvds;   /* Does the TCON support an LVDS output? */
+ 	bool	polarity_in_ch0; /* some tcon1 channels have polarity bits in tcon0 pol register */
++	bool	set_pad_sel;   /* H616 TCON TV: route output to pads */
+ 	u8	dclk_min_div;	/* minimum divider for TCON0 DCLK */
 
--- 
+ 	/* callback to handle tcon muxing options */
+--
 2.51.0
-

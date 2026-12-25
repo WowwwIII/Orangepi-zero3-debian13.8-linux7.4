@@ -9,11 +9,15 @@ require_cmd make aarch64-linux-gnu-gcc
 [[ -f "$TFA_SRC_DIR/contrib/dtc/libfdt/Makefile.libfdt" ]] || die "TF-A 缺少 dtc 子模块"
 mkdir -p "$TFA_BUILD_DIR" "$UBOOT_BUILD_DIR" "$MANIFEST_DIR"
 
-log "编译 TF-A BL31 ($TF_A_TAG, PLAT=sun50i_h616)"
+TFA_BUILD_TYPE="${TFA_BUILD_TYPE:-release}"
+TFA_DEBUG=0
+[[ "$TFA_BUILD_TYPE" == "debug" ]] && TFA_DEBUG=1
+
+log "编译 TF-A BL31 ($TF_A_TAG, PLAT=sun50i_h616, $TFA_BUILD_TYPE)"
 make -C "$TFA_SRC_DIR" CROSS_COMPILE=aarch64-linux-gnu- PLAT=sun50i_h616 \
-    BUILD_BASE="$TFA_BUILD_DIR" bl31 -j"$(nproc)" \
+    BUILD_BASE="$TFA_BUILD_DIR" DEBUG="$TFA_DEBUG" bl31 -j"$(nproc)" \
     > "$MANIFEST_DIR/tfa-build.log" 2>&1 || { tail -20 "$MANIFEST_DIR/tfa-build.log"; die "TF-A 编译失败"; }
-BL31="$TFA_BUILD_DIR/sun50i_h616/release/bl31.bin"
+BL31="$TFA_BUILD_DIR/sun50i_h616/$TFA_BUILD_TYPE/bl31.bin"
 [[ -f "$BL31" ]] || die "未生成 $BL31"
 log "TF-A BL31: $BL31 ($(stat -c %s "$BL31") bytes)"
 

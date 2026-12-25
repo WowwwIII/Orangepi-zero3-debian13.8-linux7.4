@@ -1,37 +1,65 @@
 #!/usr/bin/env bash
-# P4：组装 4 GiB SD 镜像：写入 u-boot-sunxi-with-spl.bin、MBR 分区、ext4 根分区。
-# 用法: bash scripts/04-assemble-image.sh [v0|v1]（默认 v0）
+# P4：组装 SD 镜像：写入 u-boot-sunxi-with-spl.bin、MBR 分区、ext4 根分区。
+# 用法: bash scripts/04-assemble-image.sh [v0|v1|gnome]（默认 v0）
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 require_root
-VARIANT="${1:-v0}"
-if [[ "$VARIANT" == "v0" ]]; then
-    state_require rootfs-v0
-    IMG_NAME="Orangepizero3_debian_trixie_13.8_server_linux7.4-v0.img"
-    IMG_SIZE="$IMAGE_SIZE_BYTES"
-    STATE_NAME="image-v0"
-elif [[ "$VARIANT" == "gnome" ]]; then
-    state_require rootfs-gnome
-    IMG_NAME="$GNOME_OUTPUT_IMAGE"
-    IMG_SIZE="$GNOME_IMAGE_SIZE_BYTES"
-    STATE_NAME="image-gnome"
-else
-    state_require rootfs
-    IMG_NAME="$OUTPUT_IMAGE"
-    IMG_SIZE="$IMAGE_SIZE_BYTES"
-    STATE_NAME="image"
+
+if [[ -z "${OPZ3_PRIVATE_MNT_NS:-}" ]]; then
+    require_cmd unshare
+    export OPZ3_PRIVATE_MNT_NS=1
+    exec unshare --mount --propagation private -- bash "$(readlink -f "$0")" "$@"
 fi
+
+VARIANT="${1:-v0}"
+case "$VARIANT" in
+    v0)
+        KERNEL_VARIANT="v0"
+        IMG_NAME="Orangepizero3_debian_trixie_13.8_server_linux7.4-v0.img"
+        IMG_SIZE="$IMAGE_SIZE_BYTES"
+        STATE_NAME="image-$VARIANT"
+        ;;
+    v1)
+        KERNEL_VARIANT="v1"
+        IMG_NAME="$OUTPUT_IMAGE"
+        IMG_SIZE="$IMAGE_SIZE_BYTES"
+        STATE_NAME="image-$VARIANT"
+        ;;
+    gnome)
+        KERNEL_VARIANT="v1"
+        IMG_NAME="$GNOME_OUTPUT_IMAGE"
+        IMG_SIZE="$GNOME_IMAGE_SIZE_BYTES"
+        STATE_NAME="image-$VARIANT"
+        ;;
+    *) die "未知变体: $VARIANT（支持 v0|v1|gnome）" ;;
+esac
+
+ROOTFS_DIR="$WORK_DIR/rootfs-$VARIANT"
+KERNEL_ARTIFACT_DIR="$WORK_DIR/kernel-$KERNEL_VARIANT"
+MANIFEST_DIR="$WORK_DIR/manifest/$VARIANT"
+RSUM="$MANIFEST_DIR/rootfs-summary.txt"
+
+state_require "rootfs-$VARIANT"
 require_cmd truncate parted mkfs.ext4 e2fsck losetup rsync dd xz sha256sum
 
+getv() { awk -F= -v k="$1" '$1 == k { sub(/^[^=]*=/, ""); print; exit }' "$2"; }
+[[ -f "$RSUM" ]] || die "缺少 rootfs 摘要: $RSUM（先执行 03-build-rootfs.sh $VARIANT）"
+[[ "$(getv variant "$RSUM")" == "$VARIANT" ]] || die "rootfs 变体不匹配: $(getv variant "$RSUM")"
+[[ "$(getv kernel_image_sha256 "$RSUM")" == \
+   "$(sha256sum "$KERNEL_ARTIFACT_DIR/Image" | awk '{print $1}')" ]] \
+    || die "rootfs 与当前内核产物不一致，请先重跑 03-build-rootfs.sh $VARIANT"
+
 [[ -f "$UBOOT_WITH_SPL" ]] || die "缺少 $UBOOT_WITH_SPL"
-[[ -d "$ROOTFS_DIR" ]] || die "缺少 rootfs"
-findmnt -rn "$ROOTFS_DIR" >/dev/null 2>&1 && die "rootfs 仍挂载"
-findmnt -rn "$WORK_DIR/mnt" >/dev/null 2>&1 && umount "$WORK_DIR/mnt" || true
+[[ -d "$ROOTFS_DIR" ]] || die "缺少 rootfs: $ROOTFS_DIR"
+mounts_under "$ROOTFS_DIR" && die "rootfs 仍有残留挂载: $ROOTFS_DIR"
 
 WORK_IMG="$WORK_DIR/$IMG_NAME"
 MNT="$WORK_DIR/mnt"
-rm -f "$WORK_IMG" "$WORK_IMG.xz" "$WORK_IMG.sha256"
-mkdir -p "$WORK_DIR" "$MNT" "$MANIFEST_DIR"
+if mounts_under "$MNT"; then
+    umount -R "$MNT" || die "无法清理 $MNT 的残留挂载"
+fi
+rm -f "$WORK_IMG" "$WORK_IMG.xz" "$WORK_IMG.sha256" "$WORK_IMG.xz.sha256"
+mkdir -p "$WORK_DIR" "$MNT" "$MANIFEST_DIR" "$DIST_DIR"
 
 log "创建 $IMG_SIZE 字节空白镜像"
 truncate -s "$IMG_SIZE" "$WORK_IMG"
@@ -66,12 +94,11 @@ e2fsck -fn "$LOOP_DEV" > "$MANIFEST_DIR/e2fsck.log" 2>&1 || { tail -10 "$MANIFES
 losetup -d "$LOOP_DEV"
 
 log "生成校验与压缩"
-mkdir -p "$DIST_DIR"
 ( cd "$WORK_DIR" && sha256sum "$IMG_NAME" > "$IMG_NAME.sha256" )
 log "xz 压缩（-T0 -6）"
 xz -T0 -6 -f -k "$WORK_IMG"
 ( cd "$WORK_DIR" && sha256sum "$IMG_NAME.xz" > "$IMG_NAME.xz.sha256" )
-cp -f "$WORK_DIR/$IMG_NAME" "$WORK_DIR/$IMG_NAME.xz" "$WORK_DIR/$IMG_NAME.sha256" "$DIST_DIR/"
+cp -f "$WORK_DIR/$IMG_NAME" "$WORK_DIR/$IMG_NAME.xz" "$WORK_DIR/$IMG_NAME.sha256" "$WORK_DIR/$IMG_NAME.xz.sha256" "$DIST_DIR/"
 
 {
     echo "variant=$VARIANT"

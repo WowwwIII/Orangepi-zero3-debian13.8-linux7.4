@@ -3,7 +3,6 @@
 
 chroot_mount_env() {
     local root="${1:-$ROOTFS_DIR}"
-    mount --make-rprivate / 2>/dev/null || true
     mkdir -p "$root/proc" "$root/sys" "$root/dev" "$root/dev/pts" "$root/tmp" "$root/run"
     install -m 0755 "$QEMU_BIN" "$root/usr/bin/qemu-aarch64-static"
     mountpoint -q "$root/proc"    || mount -t proc proc "$root/proc"
@@ -13,11 +12,12 @@ chroot_mount_env() {
 }
 
 chroot_umount_env() {
-    local root="${1:-$ROOTFS_DIR}"
-    umount "$root/dev/pts" 2>/dev/null || true
-    umount "$root/dev"     2>/dev/null || true
-    umount "$root/sys"     2>/dev/null || true
-    umount "$root/proc"    2>/dev/null || true
+    local root="${1:-$ROOTFS_DIR}" m
+    for m in "$root/dev/pts" "$root/dev" "$root/sys" "$root/proc"; do
+        if mountpoint -q "$m"; then
+            umount "$m" || umount -l "$m" || die "卸载失败: $m"
+        fi
+    done
     rm -f "$root/usr/bin/qemu-aarch64-static"
 }
 

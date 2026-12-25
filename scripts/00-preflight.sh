@@ -17,8 +17,8 @@ have_cmd() { command -v "$1" >/dev/null 2>&1; }
 
 log "检查宿主工具"
 for c in make aarch64-linux-gnu-gcc flex bison swig mkimage dtc debootstrap \
-         qemu-aarch64-static rsync xz gpg e2fsck mkfs.ext4 losetup sfdisk \
-         parted blockdev sha256sum; do
+         qemu-aarch64-static rsync xz xzcat gpg e2fsck mkfs.ext4 losetup sfdisk \
+         parted blockdev sha256sum unshare depmod patch tar; do
     check "命令 $c" have_cmd "$c"
 done
 
